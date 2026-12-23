@@ -14,7 +14,11 @@ export default function Register() {
   const submit = async e => {
     e.preventDefault(); setError(''); setBusy(true)
     try { await register(form.name, form.email, form.password); navigate('/') }
-    catch (err) { setError(err.response?.data?.detail || err.response?.data?.message || 'Could not create account. Check the details and try again.') }
+    catch (err) {
+      if (err.response?.status === 409) setError('Email already registered. Try signing in.')
+      else if (err.response?.status === 400) setError('Check your name, email address and password.')
+      else setError('Could not reach the server. Wait a minute, then try signing in.')
+    }
     finally { setBusy(false) }
   }
 

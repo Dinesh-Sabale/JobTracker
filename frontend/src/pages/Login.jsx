@@ -14,7 +14,11 @@ export default function Login() {
   const submit = async (event) => {
     event.preventDefault(); setError(''); setBusy(true)
     try { await login(email, password); navigate('/') }
-    catch { setError('Invalid email or password. Please try again.') }
+    catch (err) {
+      setError(err.response?.status === 401
+        ? 'Invalid email or password. Please try again.'
+        : 'Could not reach the server. It may take a minute to start. Please try again.')
+    }
     finally { setBusy(false) }
   }
 
