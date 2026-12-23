@@ -1,91 +1,55 @@
-# JobTrack – Job Application Management System
+# JobTracker
 
-A beginner-friendly full-stack Java project built with Spring Boot, Spring Data JPA, Hibernate, PostgreSQL, Spring Security, React, Vite and Bootstrap.
+Track job applications, update interview status and view counts for your own account. This copy is adapted for deployment from [Dinesh-Sabale/JobTracker](https://github.com/Dinesh-Sabale/JobTracker), commit `2622cc0`.
 
-## Features
-- User registration and login
-- BCrypt password hashing
-- HTTP Basic authentication with Spring Security
-- User-specific job application CRUD
-- Status tracking and dashboard statistics
-- Search and status filtering
-- Responsive React interface
+## Deploy online
 
-## Requirements
-- Java 21
-- Maven 3.9+
-- Node.js 20+
-- PostgreSQL 15+
+Follow [DEPLOY.md](DEPLOY.md) in order. You can deploy from GitHub without installing Java, Docker or PostgreSQL on your computer. Use this copy with the deployment files. The original repository points to localhost.
 
-## 1. Create the PostgreSQL database
-Open pgAdmin or psql and run:
-```sql
-CREATE DATABASE jobtrack;
-```
-The default local database settings are:
-- Database: `jobtrack`
-- Username: `postgres`
-- Password: `postgres`
+| Folder or file | Purpose |
+| --- | --- |
+| `frontend/` | React, Vite and Bootstrap, served by Vercel |
+| `backend/` | Java 21 and Spring Boot, packaged for Render with Docker |
+| `render.yaml` | Creates one free web service in Singapore |
+| `frontend/vercel.json` | Vite build settings and page refreshes for React Router |
 
-If your PostgreSQL password is different, set environment variables before starting the backend:
-- Windows PowerShell:
-```powershell
-$env:DB_USERNAME="postgres"
-$env:DB_PASSWORD="your_actual_password"
-```
-- macOS/Linux:
-```bash
-export DB_USERNAME=postgres
-export DB_PASSWORD=your_actual_password
-```
+A fresh online database starts empty. Local users and jobs stay on your computer. This is a personal demo with public registration. Use sample data. Add abuse controls and review access before inviting real users.
 
-The backend uses `spring.jpa.hibernate.ddl-auto=update` to create/update tables automatically.
+## Run locally instead
 
-## 2. Start the backend
-Open a terminal:
-```bash
-cd backend
-mvn spring-boot:run
-```
-Backend URL: http://localhost:8080
+You need Java 21, Maven 3.9+, Node.js 22 or 24 and PostgreSQL. The included Docker Compose file can start PostgreSQL for you. Keep the database password out of Git.
 
-## 3. Start the frontend
-Open a second terminal:
-```bash
-cd frontend
-npm install
-npm run dev
-```
-Frontend URL: http://localhost:5173
+1. In PowerShell, open this folder and set a password for your local database. Replace the placeholder with your own value. For an existing PostgreSQL volume, use its existing password.
 
-## 4. Use the application
-1. Open http://localhost:5173
-2. Select **Create an account**.
-3. Register with your name, email and a password of at least 6 characters.
-4. Sign in and add job applications.
+   ```powershell
+   $env:DB_PASSWORD = "replace-with-your-local-database-password"
+   docker compose up -d postgres
+   cd backend
+   mvn spring-boot:run
+   ```
 
-## API endpoints
-| Method | Endpoint | Authentication |
-|---|---|---|
-| POST | `/api/auth/register` | Public |
-| GET | `/api/auth/me` | Required |
-| GET | `/api/jobs` | Required |
-| GET | `/api/jobs/{id}` | Required |
-| POST | `/api/jobs` | Required |
-| PUT | `/api/jobs/{id}` | Required |
-| DELETE | `/api/jobs/{id}` | Required |
-| GET | `/api/jobs/stats` | Required |
+   If you have PostgreSQL running already, create a database called `jobtrack`, skip the Docker command and use your database login. The defaults are `DB_USERNAME=postgres` and `DB_URL=jdbc:postgresql://localhost:5432/jobtrack`. Spring reads the terminal's environment. The example file is a reference, and is not loaded automatically.
 
-## Security note
-This starter uses HTTP Basic authentication to keep the security implementation easy to understand. The browser sends credentials with API requests; use HTTPS in deployment. For a production public deployment, replace this starter authentication with a carefully configured session or token-based flow, add rate limiting, stronger validation and security headers. Do not deploy the default database credentials.
+2. From a second PowerShell window in the project folder, run the frontend.
 
-## Project structure
-- `backend`: Spring Boot REST API and persistence layer
-- `frontend`: React user interface
+   ```powershell
+   cd frontend
+   npm ci
+   npm run dev
+   ```
 
-## Troubleshooting
-- **Connection refused:** Ensure PostgreSQL is running.
-- **Password authentication failed:** Set `DB_PASSWORD` to your local PostgreSQL password.
-- **mvn not recognized:** Install Maven and add it to PATH.
-- **npm not recognized:** Install Node.js 20+.
-- **Port in use:** Stop the process using port 8080 or 5173.
+3. Open [JobTracker](http://localhost:5173) and create a test account. Check the [API health endpoint](http://localhost:5566/api/health) if the form cannot connect.
+
+## Sign-in and data
+
+The frontend sends credentials at login using HTTP Basic over HTTPS on the hosted site. Subsequent requests use a temporary session ID in the `X-Auth-Token` header. The tab keeps that ID in session storage. Sessions expire after 30 minutes of inactivity. The backend hashes passwords with BCrypt and stores jobs and sessions in PostgreSQL. Sign out when finished.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | Check whether the API is running |
+| POST | `/api/auth/register` | Create an account |
+| GET | `/api/auth/me` | Sign in or check a session |
+| POST | `/api/auth/logout` | End the session |
+| GET, POST | `/api/jobs` | List jobs or add an application |
+| GET, PUT, DELETE | `/api/jobs/{id}` | View, change or delete one application |
+| GET | `/api/jobs/stats` | Count applications by status |
