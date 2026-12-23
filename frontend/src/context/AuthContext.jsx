@@ -8,23 +8,32 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const credentials = localStorage.getItem('jobtrackCredentials')
-    if (!credentials) { setLoading(false); return }
-    api.get('/auth/me').then(response => setUser(response.data))
-      .catch(() => localStorage.removeItem('jobtrackCredentials'))
-      .finally(() => setLoading(false))
+    // Remove any saved Basic credentials from older versions.
+    localStorage.removeItem('jobtrackCredentials')
+    const expire = () => setUser(null)
+    window.addEventListener('jobtrack:expired', expire)
+    const controller = new AbortController()
+    if (sessionStorage.getItem('jobtrackSession')) {
+      api.get('/auth/me', { signal: controller.signal })
+        .then(response => setUser(response.data))
+        .catch(() => setUser(null))
+        .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    } else {
+      setLoading(false)
+    }
+    return () => {
+      controller.abort()
+      window.removeEventListener('jobtrack:expired', expire)
+    }
   }, [])
 
   const login = async (email, password) => {
-    const credentials = btoa(`${email.trim().toLowerCase()}:${password}`)
-    localStorage.setItem('jobtrackCredentials', credentials)
-    try {
-      const response = await api.get('/auth/me')
-      setUser(response.data)
-    } catch (error) {
-      localStorage.removeItem('jobtrackCredentials')
-      throw error
-    }
+    const auth = { username: email.trim().toLowerCase(), password }
+    const response = await api.get('/auth/me', { auth })
+    const token = response.headers['x-auth-token']
+    if (!token) throw new Error('Missing session ID')
+    sessionStorage.setItem('jobtrackSession', token)
+    setUser(response.data)
   }
 
   const register = async (name, email, password) => {
@@ -33,8 +42,10 @@ export function AuthProvider({ children }) {
   }
 
   const logout = () => {
-    localStorage.removeItem('jobtrackCredentials')
+    const token = sessionStorage.getItem('jobtrackSession')
+    sessionStorage.removeItem('jobtrackSession')
     setUser(null)
+    if (token) api.post('/auth/logout', null, { headers: { 'X-Auth-Token': token } }).catch(() => {})
   }
 
   return <AuthContext.Provider value={{ user, loading, login, register, logout }}>
